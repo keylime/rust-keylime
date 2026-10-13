@@ -185,9 +185,10 @@ pub(super) fn format_evidence_result(
     response: &Value,
     output: &OutputHandler,
 ) -> Result<Value, KeylimectlError> {
-    let normalized =
-        crate::client::base::normalize_keylime_response(response.clone());
-    let results = &normalized;
+    // The verify/evidence endpoint returns a standard Keylime envelope.
+    // Extract the inner results for processing.
+    let inner = response.get("results").unwrap_or(response);
+    let results = inner;
 
     let valid = results
         .get("valid")
@@ -302,7 +303,7 @@ mod tests {
         let err = format_evidence_result(&response, &output).unwrap_err(); //#[allow_ci]
         assert_eq!(err.error_code(), "VALIDATION_FAILED");
         let json = err.to_json();
-        assert_eq!(json["error"]["details"]["valid"], Value::Bool(false));
+        assert_eq!(json["results"]["details"]["valid"], Value::Bool(false));
     }
 
     #[test]

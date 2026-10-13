@@ -918,6 +918,7 @@ mod tests {
                 version_cache_ttl: 86400,
             },
             agent: AgentConfig::default(),
+            tpm: crate::config::TpmConfig::default(),
         }
     }
 
@@ -1053,13 +1054,17 @@ mod tests {
             assert!(!error.is_retryable());
 
             let json_output = error.to_json();
-            assert_eq!(json_output["error"]["code"], "AGENT_NOT_FOUND");
+            assert_eq!(json_output["code"], 404);
             assert_eq!(
-                json_output["error"]["details"]["agent_uuid"],
+                json_output["results"]["error_type"],
+                "AGENT_NOT_FOUND"
+            );
+            assert_eq!(
+                json_output["results"]["details"]["agent_uuid"],
                 "test-uuid"
             );
             assert_eq!(
-                json_output["error"]["details"]["service"],
+                json_output["results"]["details"]["service"],
                 "registrar"
             );
         }

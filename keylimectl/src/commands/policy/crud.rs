@@ -373,6 +373,7 @@ mod tests {
                 version_cache_ttl: 86400,
             },
             agent: AgentConfig::default(),
+            tpm: crate::config::TpmConfig::default(),
         }
     }
 
@@ -706,9 +707,13 @@ mod tests {
             let error = KeylimectlError::policy_not_found("missing-policy");
             let error_json = error.to_json();
 
-            assert_eq!(error_json["error"]["code"], "POLICY_NOT_FOUND");
+            assert_eq!(error_json["code"], 404);
             assert_eq!(
-                error_json["error"]["details"]["policy_name"],
+                error_json["results"]["error_type"],
+                "POLICY_NOT_FOUND"
+            );
+            assert_eq!(
+                error_json["results"]["details"]["policy_name"],
                 "missing-policy"
             );
         }

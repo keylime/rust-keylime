@@ -76,6 +76,13 @@ pub(super) async fn perform_agent_attestation(
     allow_unverified_quote: bool,
     output: &OutputHandler,
 ) -> Result<Option<AttestationData>, CommandError> {
+    // Verify the EK certificate against the trust store before doing anything else.
+    let cfg = crate::config::singleton::get_config();
+    let ekcert_b64 = agent_data.get("ekcert").and_then(|v| v.as_str());
+    crate::tpm::ek_cert::check_ek_cert(
+        ekcert_b64, &cfg.tpm, agent_id, output,
+    )?;
+
     output.progress("Generating nonce for TPM quote");
 
     // Generate random nonce for quote freshness

@@ -250,6 +250,31 @@ impl KeylimectlError {
         }
     }
 
+    /// Get the HTTP status code associated with this error type.
+    ///
+    /// Used in JSON output so the `code` field is always an integer,
+    /// consistent with the standard Keylime response envelope.
+    pub fn http_status_code(&self) -> u16 {
+        match self {
+            Self::Api { status, .. } => *status,
+            #[cfg(test)]
+            Self::AgentNotFound { .. } => 404,
+            #[cfg(test)]
+            Self::PolicyNotFound { .. } => 404,
+            Self::Validation(_) => 400,
+            Self::Json(_) => 400,
+            Self::Uuid(_) => 400,
+            Self::ValidationFailed { .. } => 422,
+            Self::Config(_)
+            | Self::Network(_)
+            | Self::RequestMiddleware(_)
+            | Self::Io(_)
+            | Self::Client(_)
+            | Self::Command(_)
+            | Self::Generic(_) => 500,
+        }
+    }
+
     /// Get the process exit code for this error.
     ///
     /// Returns 10 for `ValidationFailed` (the operation completed but the
@@ -293,7 +318,9 @@ impl KeylimectlError {
 
     /// Convert to JSON value for output
     ///
-    /// Creates a structured JSON representation of the error suitable for CLI output.
+    /// Creates a structured JSON representation of the error that uses the same
+    /// standard envelope as successful responses (`code`, `status`, `results`),
+    /// with `code` always an integer and `results` containing the error details.
     ///
     /// # Examples
     ///
@@ -303,14 +330,17 @@ impl KeylimectlError {
     /// let error = KeylimectlError::validation("test error");
     /// let json = error.to_json();
     ///
-    /// assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
-    /// assert_eq!(json["error"]["message"], "Validation error: test error");
+    /// assert_eq!(json["code"], 400);
+    /// assert_eq!(json["status"], "Error");
+    /// assert_eq!(json["results"]["error_type"], "VALIDATION_ERROR");
     /// ```
     pub fn to_json(&self) -> Value {
         serde_json::json!({
-            "error": {
-                "code": self.error_code(),
-                "message": self.to_string(),
+            "code": self.http_status_code(),
+            "status": "Error",
+            "message": self.to_string(),
+            "results": {
+                "error_type": self.error_code(),
                 "details": self.error_details()
             }
         })
@@ -511,9 +541,11 @@ mod tests {
         let error = KeylimectlError::validation("test error");
         let json = error.to_json();
 
-        assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
-        assert_eq!(json["error"]["message"], "Validation error: test error");
-        assert_eq!(json["error"]["details"], Value::Null);
+        assert_eq!(json["code"], 400);
+        assert_eq!(json["status"], "Error");
+        assert_eq!(json["message"], "Validation error: test error");
+        assert_eq!(json["results"]["error_type"], "VALIDATION_ERROR");
+        assert_eq!(json["results"]["details"], Value::Null);
     }
 
     #[test]
@@ -526,9 +558,11 @@ mod tests {
         );
         let json = error.to_json();
 
-        assert_eq!(json["error"]["code"], "API_ERROR");
-        assert_eq!(json["error"]["details"]["http_status"], 404);
-        assert_eq!(json["error"]["details"]["response"], response);
+        assert_eq!(json["code"], 404);
+        assert_eq!(json["status"], "Error");
+        assert_eq!(json["results"]["error_type"], "API_ERROR");
+        assert_eq!(json["results"]["details"]["http_status"], 404);
+        assert_eq!(json["results"]["details"]["response"], response);
     }
 
     #[test]
@@ -536,9 +570,11 @@ mod tests {
         let error = KeylimectlError::agent_not_found("12345", "verifier");
         let json = error.to_json();
 
-        assert_eq!(json["error"]["code"], "AGENT_NOT_FOUND");
-        assert_eq!(json["error"]["details"]["agent_uuid"], "12345");
-        assert_eq!(json["error"]["details"]["service"], "verifier");
+        assert_eq!(json["code"], 404);
+        assert_eq!(json["status"], "Error");
+        assert_eq!(json["results"]["error_type"], "AGENT_NOT_FOUND");
+        assert_eq!(json["results"]["details"]["agent_uuid"], "12345");
+        assert_eq!(json["results"]["details"]["service"], "verifier");
     }
 
     #[test]
@@ -556,8 +592,10 @@ mod tests {
         assert_eq!(error.error_code(), "VALIDATION_FAILED");
         assert_eq!(error.to_string(), "Policy validation failed (runtime)");
         let json_output = error.to_json();
-        assert_eq!(json_output["error"]["code"], "VALIDATION_FAILED");
-        assert_eq!(json_output["error"]["details"], details);
+        assert_eq!(json_output["code"], 422);
+        assert_eq!(json_output["status"], "Error");
+        assert_eq!(json_output["results"]["error_type"], "VALIDATION_FAILED");
+        assert_eq!(json_output["results"]["details"], details);
         assert_eq!(error.exit_code(), 10);
     }
 

@@ -2155,6 +2155,7 @@ mod tests {
                 version_cache_ttl: 86400,
             },
             agent: AgentConfig::default(),
+            tpm: crate::config::TpmConfig::default(),
         }
     }
 
@@ -2262,8 +2263,9 @@ mod tests {
             assert_eq!(api_error.error_code(), "API_ERROR");
 
             let json_output = api_error.to_json();
-            assert_eq!(json_output["error"]["code"], "API_ERROR");
-            assert_eq!(json_output["error"]["details"]["http_status"], 404);
+            assert_eq!(json_output["code"], 404);
+            assert_eq!(json_output["results"]["error_type"], "API_ERROR");
+            assert_eq!(json_output["results"]["details"]["http_status"], 404);
         }
 
         #[test]

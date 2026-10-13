@@ -140,6 +140,9 @@ pub struct Config {
     pub client: ClientConfig,
     /// Agent enrollment configuration (accepted TPM algorithms)
     pub agent: AgentConfig,
+    /// TPM configuration (EK certificate verification)
+    #[serde(default)]
+    pub tpm: TpmConfig,
 }
 
 /// Configuration for the Keylime verifier service
@@ -412,6 +415,39 @@ impl Default for AgentConfig {
     }
 }
 
+/// TPM-related configuration (EK certificate verification)
+///
+/// Controls how keylimectl verifies the Endorsement Key certificate during
+/// pull-model agent enrollment. Uses the same defaults and semantics as the
+/// Python tenant's `tpm_cert_store` and `require_ek_cert` config keys, so
+/// the same trust store directory can be shared.
+///
+/// # Examples
+///
+/// ```toml
+/// [tpm]
+/// cert_store = "/var/lib/keylime/tpm_cert_store"
+/// require_ek_cert = true
+/// ```
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TpmConfig {
+    /// Directory containing trusted EK CA certificates in PEM format.
+    /// Matches the Keylime tenant's `tpm_cert_store` config key and default path.
+    pub cert_store: String,
+    /// Require a valid EK certificate during agent enrollment.
+    /// If false, a missing or invalid EK cert only logs a warning.
+    pub require_ek_cert: bool,
+}
+
+impl Default for TpmConfig {
+    fn default() -> Self {
+        Self {
+            cert_store: "/var/lib/keylime/tpm_cert_store".to_string(),
+            require_ek_cert: true,
+        }
+    }
+}
+
 impl Config {
     /// Check if a configuration file was loaded
     #[must_use]
@@ -615,6 +651,14 @@ impl Config {
             self.cli_overrides.registrar_api_version = true;
         }
 
+        if let Some(ref dir) = cli.tpm_cert_store {
+            self.tpm.cert_store = dir.clone();
+        }
+
+        if let Some(require) = cli.require_ek_cert {
+            self.tpm.require_ek_cert = require;
+        }
+
         self
     }
 
@@ -811,6 +855,8 @@ mod tests {
             no_version_cache: false,
             verifier_api_version: None,
             registrar_api_version: None,
+            tpm_cert_store: None,
+            require_ek_cert: None,
             command: Some(crate::Commands::Agent {
                 action: crate::AgentAction::List {
                     detailed: false,

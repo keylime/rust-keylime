@@ -772,6 +772,7 @@ mod tests {
                 version_cache_ttl: 86400,
             },
             agent: AgentConfig::default(),
+            tpm: crate::config::TpmConfig::default(),
         }
     }
 

@@ -130,6 +130,7 @@ fn build_non_interactive_config(
         tls: defaults.tls,
         client: defaults.client,
         agent: defaults.agent,
+        tpm: defaults.tpm,
     }
 }
 
@@ -397,6 +398,7 @@ fn run_interactive_wizard(
             ..defaults.client
         },
         agent: defaults.agent,
+        tpm: defaults.tpm,
     };
 
     // Show summary

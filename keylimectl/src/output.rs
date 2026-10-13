@@ -154,7 +154,7 @@ impl OutputHandler {
                 };
                 eprintln!("{prefix}: {error}");
                 if let Some(details) =
-                    error_json.get("error").and_then(|e| e.get("details"))
+                    error_json.get("results").and_then(|r| r.get("details"))
                 {
                     if !details.is_null() {
                         eprintln!(

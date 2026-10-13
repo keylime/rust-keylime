@@ -47,6 +47,7 @@ mod config;
 mod error;
 mod output;
 mod policy_tools;
+mod tpm;
 
 use anyhow::Result;
 use clap::{CommandFactory, Parser, Subcommand};
@@ -110,6 +111,15 @@ struct Cli {
     /// Force registrar API version, skipping auto-detection (e.g. "2.1", "3.0")
     #[arg(long, value_name = "VERSION")]
     registrar_api_version: Option<String>,
+
+    /// Trust store directory for EK certificate verification
+    /// [default: /var/lib/keylime/tpm_cert_store]
+    #[arg(long, value_name = "DIR")]
+    tpm_cert_store: Option<String>,
+
+    /// Require a valid EK certificate during agent enrollment
+    #[arg(long, value_name = "BOOL")]
+    require_ek_cert: Option<bool>,
 
     /// Enable verbose logging
     #[arg(short, long, action = clap::ArgAction::Count)]
