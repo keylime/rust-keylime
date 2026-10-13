@@ -334,6 +334,10 @@ enum AgentAction {
         /// Name for the measured boot policy in the verifier database
         #[arg(long, value_name = "NAME")]
         mb_policy_name: Option<String>,
+
+        /// TPM policy JSON string (e.g. '{"0":null}')
+        #[arg(long, value_name = "POLICY")]
+        tpm_policy: Option<String>,
     },
 
     /// Show agent status

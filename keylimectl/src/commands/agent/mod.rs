@@ -235,6 +235,7 @@ pub async fn execute(
             runtime_policy_sig_key,
             mb_policy,
             mb_policy_name,
+            tpm_policy,
         } => update_agent(
             uuid,
             runtime_policy.as_deref(),
@@ -242,6 +243,7 @@ pub async fn execute(
             runtime_policy_sig_key.as_deref(),
             mb_policy.as_deref(),
             mb_policy_name.as_deref(),
+            tpm_policy.as_deref(),
             output,
         )
         .await
@@ -508,6 +510,7 @@ mod tests {
                 runtime_policy_sig_key: None,
                 mb_policy: None,
                 mb_policy_name: None,
+                tpm_policy: None,
             };
 
             let status_action = AgentAction::Status {

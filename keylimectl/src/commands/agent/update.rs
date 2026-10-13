@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 /// handling the case where DELETE returns 202 (async deletion while an in-flight
 /// attestation cycle is still completing). Only then is the agent re-added to
 /// avoid a 409 Conflict.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn update_agent(
     agent_id: &str,
     runtime_policy: Option<&str>,
@@ -29,6 +30,7 @@ pub(super) async fn update_agent(
     runtime_policy_sig_key: Option<&str>,
     mb_policy: Option<&str>,
     mb_policy_name: Option<&str>,
+    tpm_policy: Option<&str>,
     output: &OutputHandler,
 ) -> Result<Value, CommandError> {
     // Validate agent ID
@@ -121,7 +123,7 @@ pub(super) async fn update_agent(
             verify: false, // Skip verification during update
             push_model: existing_push_model, // Preserve existing model
             pull_model: false, // Let auto-detection handle it
-            tpm_policy: None, // Use default policy during update
+            tpm_policy, // Use new TPM policy if provided, otherwise preserve existing
             allow_unverified_quote: false, // Do not bypass quote verification during update
             wait_for_attestation: false,   // Don't wait during update
             attestation_timeout: 60,
@@ -144,7 +146,8 @@ pub(super) async fn update_agent(
         "updated_fields": {
             "runtime_policy": runtime_policy.map(|p| p.to_string()),
             "mb_policy": mb_policy.map(|p| p.to_string()),
-            "mb_policy_name": mb_policy_name.map(|p| p.to_string())
+            "mb_policy_name": mb_policy_name.map(|p| p.to_string()),
+            "tpm_policy": tpm_policy.map(|p| p.to_string())
         },
         "results": add_result
     }))
