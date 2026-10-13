@@ -185,7 +185,9 @@ pub(super) fn format_evidence_result(
     response: &Value,
     output: &OutputHandler,
 ) -> Result<Value, KeylimectlError> {
-    let results = response.get("results").unwrap_or(response);
+    let normalized =
+        crate::client::base::normalize_keylime_response(response.clone());
+    let results = &normalized;
 
     let valid = results
         .get("valid")

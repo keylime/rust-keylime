@@ -45,7 +45,7 @@ pub(super) async fn stop_agent(
         "status": "success",
         "message": format!("Agent {agent_id} stopped successfully"),
         "agent_id": agent_id,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 

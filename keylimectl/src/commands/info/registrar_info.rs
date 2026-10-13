@@ -64,7 +64,15 @@ pub async fn execute(
 }
 
 /// Extract the agent count from a list_agents response.
+///
+/// Handles both the raw v2 API envelope (`{"code":200,"results":{"uuids":[...]}}`)
+/// and the normalized form (`{"uuids":[...]}`) produced after `normalize_keylime_response`.
 fn extract_agent_count(response: &Value) -> Option<usize> {
+    // uuids at top level (e.g. v3 JSON:API or already extracted)
+    if let Some(uuids) = response.get("uuids") {
+        return uuids.as_array().map(|a| a.len());
+    }
+    // Standard Keylime envelope: {"code": N, "status": "...", "results": {...}}
     if let Some(results) = response.get("results") {
         if let Some(uuids) = results.get("uuids") {
             return uuids.as_array().map(|a| a.len());
@@ -73,6 +81,7 @@ fn extract_agent_count(response: &Value) -> Option<usize> {
             return Some(agents.len());
         }
     }
+    // v3 JSON:API list format
     if let Some(agents) = response.get("agents") {
         return agents.as_array().map(|a| a.len());
     }
@@ -106,6 +115,21 @@ mod tests {
                 "uuids": []
             }
         });
+        assert_eq!(extract_agent_count(&response), Some(0));
+    }
+
+    #[test]
+    fn test_extract_agent_count_normalized_form() {
+        // After normalize_keylime_response the envelope is stripped: {"uuids":[...]}
+        let response = json!({
+            "uuids": ["uuid-1", "uuid-2", "uuid-3"]
+        });
+        assert_eq!(extract_agent_count(&response), Some(3));
+    }
+
+    #[test]
+    fn test_extract_agent_count_normalized_empty() {
+        let response = json!({ "uuids": [] });
         assert_eq!(extract_agent_count(&response), Some(0));
     }
 }

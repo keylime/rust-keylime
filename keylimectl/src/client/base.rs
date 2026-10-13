@@ -15,6 +15,28 @@ use reqwest::StatusCode;
 use serde_json::Value;
 use std::time::Duration;
 
+/// Ensure a command result has the standard Keylime response envelope.
+///
+/// The standard envelope is `{"code": <integer>, "status": "...", "results": {...}}`.
+/// Raw API responses from the verifier/registrar already have this shape and are
+/// returned unchanged. Manually constructed command outputs that lack an integer
+/// `code` field are wrapped so the caller always sees a consistent format.
+pub fn normalize_keylime_response(value: Value) -> Value {
+    // Already has the standard envelope (raw API response or already wrapped)
+    if value.get("code").and_then(|c| c.as_u64()).is_some()
+        && value.get("status").is_some()
+        && value.get("results").is_some()
+    {
+        return value;
+    }
+    // Manually constructed output — wrap in the standard envelope
+    serde_json::json!({
+        "code": 200,
+        "status": "Success",
+        "results": value
+    })
+}
+
 /// Validate that an agent identifier is safe for use in URL paths.
 ///
 /// Rejects characters that could cause path traversal, query injection,
@@ -471,5 +493,47 @@ mod tests {
         let result = BaseClient::create_http_client(&config);
         assert!(result.is_ok());
         // Client should be created successfully with verification enabled
+    }
+
+    #[test]
+    fn test_normalize_keylime_response_passthrough_standard_envelope() {
+        // Raw API response already has the standard envelope — pass through unchanged
+        let raw = serde_json::json!({
+            "code": 200,
+            "status": "Success",
+            "results": {"uuids": ["a", "b"]}
+        });
+        let normalized = normalize_keylime_response(raw.clone());
+        assert_eq!(normalized, raw);
+    }
+
+    #[test]
+    fn test_normalize_keylime_response_wraps_flat_object() {
+        // Manually constructed object without code/status/results gets wrapped
+        let plain =
+            serde_json::json!({"agent_id": "abc", "status": "success"});
+        let normalized = normalize_keylime_response(plain.clone());
+        assert_eq!(normalized["code"], 200);
+        assert_eq!(normalized["status"], "Success");
+        assert_eq!(normalized["results"], plain);
+    }
+
+    #[test]
+    fn test_normalize_keylime_response_wraps_empty_object() {
+        let empty = serde_json::json!({});
+        let normalized = normalize_keylime_response(empty.clone());
+        assert_eq!(normalized["code"], 200);
+        assert_eq!(normalized["status"], "Success");
+        assert_eq!(normalized["results"], empty);
+    }
+
+    #[test]
+    fn test_normalize_keylime_response_wraps_partial_envelope() {
+        // Has code+status but no results → wrap (doesn't meet full standard)
+        let partial = serde_json::json!({"code": 200, "status": "Success"});
+        let normalized = normalize_keylime_response(partial.clone());
+        assert_eq!(normalized["code"], 200);
+        assert_eq!(normalized["status"], "Success");
+        assert_eq!(normalized["results"], partial);
     }
 }

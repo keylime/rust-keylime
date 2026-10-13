@@ -43,6 +43,6 @@ pub(super) async fn reactivate_agent(
         "status": "success",
         "message": format!("Agent {agent_id} reactivated successfully"),
         "agent_id": agent_id,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }

@@ -102,7 +102,7 @@ pub(super) async fn remove_agent(
     }
 
     let mut results = json!({
-        "verifier": verifier_response
+        "verifier": crate::client::base::normalize_keylime_response(verifier_response)
     });
 
     // Remove from registrar if requested
@@ -125,7 +125,10 @@ pub(super) async fn remove_agent(
                 )
             })?;
 
-        results["registrar"] = registrar_response;
+        results["registrar"] =
+            crate::client::base::normalize_keylime_response(
+                registrar_response,
+            );
     }
 
     output.info(format!("Agent {agent_id} successfully removed"));

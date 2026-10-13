@@ -530,7 +530,7 @@ pub(super) async fn add_agent(
         "agent_id": params.agent_id,
         "api_version": api_version_str,
         "push_model": is_push_model,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     });
 
     if let Some(state) = attestation_state {

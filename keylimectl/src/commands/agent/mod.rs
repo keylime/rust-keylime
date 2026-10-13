@@ -283,7 +283,9 @@ async fn list_agents(
                 "Failed to list agents from registrar".to_string()
             })?;
 
-        Ok(registrar_data)
+        Ok(crate::client::base::normalize_keylime_response(
+            registrar_data,
+        ))
     } else if detailed {
         output.info("Retrieving detailed agent information from both verifier and registrar");
 
@@ -311,8 +313,8 @@ async fn list_agents(
 
         Ok(json!({
             "detailed": true,
-            "verifier": verifier_data,
-            "registrar": registrar_data
+            "verifier": crate::client::base::normalize_keylime_response(verifier_data),
+            "registrar": crate::client::base::normalize_keylime_response(registrar_data)
         }))
     } else {
         output.info("Listing agents from verifier");
@@ -332,7 +334,9 @@ async fn list_agents(
                 "Failed to list agents from verifier".to_string()
             })?;
 
-        Ok(verifier_data)
+        Ok(crate::client::base::normalize_keylime_response(
+            verifier_data,
+        ))
     }
 }
 

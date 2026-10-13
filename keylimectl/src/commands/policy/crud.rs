@@ -142,7 +142,7 @@ async fn push_policy(
         "status": "success",
         "message": format!("Runtime policy '{name}' pushed successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -172,7 +172,7 @@ async fn show_policy(
     match policy {
         Some(policy_data) => Ok(json!({
             "policy_name": name,
-            "results": policy_data
+            "results": crate::client::base::normalize_keylime_response(policy_data)
         })),
         None => Err(CommandError::policy_not_found(name)),
     }
@@ -274,7 +274,7 @@ async fn update_policy(
         "status": "success",
         "message": format!("Runtime policy '{name}' updated successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -307,7 +307,7 @@ async fn delete_policy(
         "status": "success",
         "message": format!("Runtime policy '{name}' deleted successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -325,7 +325,7 @@ async fn list_runtime_policies(
             "Failed to list runtime policies from verifier".to_string()
         })?;
 
-    Ok(policies)
+    Ok(crate::client::base::normalize_keylime_response(policies))
 }
 
 #[cfg(test)]

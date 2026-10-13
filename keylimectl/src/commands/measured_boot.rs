@@ -279,7 +279,7 @@ async fn push_mb_policy(
         "status": "success",
         "message": format!("Measured boot policy '{name}' pushed successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -303,7 +303,7 @@ async fn show_mb_policy(
     match policy {
         Some(policy_data) => Ok(json!({
             "policy_name": name,
-            "results": policy_data
+            "results": crate::client::base::normalize_keylime_response(policy_data)
         })),
         None => Err(CommandError::policy_not_found(name)),
     }
@@ -407,7 +407,7 @@ async fn update_mb_policy(
         "status": "success",
         "message": format!("Measured boot policy '{name}' updated successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -443,7 +443,7 @@ async fn delete_mb_policy(
         "status": "success",
         "message": format!("Measured boot policy '{name}' deleted successfully"),
         "policy_name": name,
-        "results": response
+        "results": crate::client::base::normalize_keylime_response(response)
     }))
 }
 
@@ -465,7 +465,7 @@ async fn list_mb_policies(
         )
     })?;
 
-    Ok(policies)
+    Ok(crate::client::base::normalize_keylime_response(policies))
 }
 
 #[cfg(test)]
