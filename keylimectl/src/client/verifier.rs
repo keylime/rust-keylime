@@ -1139,6 +1139,110 @@ impl VerifierClient {
             .map_err(KeylimectlError::from)
     }
 
+    /// Stop (pause) attestation polling for an agent
+    ///
+    /// In v2 pull mode, tells the verifier to halt active polling for a specific
+    /// agent without deleting it. The agent can later be reactivated.
+    ///
+    /// In v3 push mode, sets `accept_attestations: false` via PATCH, causing the
+    /// verifier to reject new attestation sessions from the agent.
+    pub async fn stop_agent(
+        &self,
+        agent_uuid: &str,
+    ) -> Result<Value, KeylimectlError> {
+        crate::client::base::validate_agent_id(agent_uuid)?;
+        debug!("Stopping agent {agent_uuid} on verifier");
+
+        // Try API v3.0+ first, fallback to v2.x if not implemented
+        #[cfg(feature = "api-v3")]
+        if is_v3(&self.api_version) {
+            match self.stop_agent_v3(agent_uuid).await {
+                Ok(result) => return Ok(result),
+                Err(KeylimectlError::Api { status: 404, .. }) => {
+                    debug!(
+                        "V3.0 stop endpoint not implemented, falling back to v2.x"
+                    );
+                    // Continue to v2.x fallback below
+                }
+                Err(e) => return Err(e),
+            }
+        }
+
+        // V2.x endpoint (or fallback from v3.0)
+        #[cfg(feature = "api-v2")]
+        {
+            let url = format!(
+                "{}/v2.1/agents/{}/stop",
+                self.base.base_url, agent_uuid
+            );
+
+            let response = self
+                .base
+                .client
+                .get_request(Method::PUT, &url)
+                .body("")
+                .send()
+                .await
+                .with_context(|| {
+                    "Failed to send stop agent request to verifier"
+                        .to_string()
+                })?;
+
+            self.base
+                .handle_response(response)
+                .await
+                .map_err(KeylimectlError::from)
+        }
+
+        #[cfg(not(feature = "api-v2"))]
+        Err(KeylimectlError::validation(
+            "v3.0 endpoint failed and v2.x fallback not enabled",
+        ))
+    }
+
+    /// Stop agent using v3.0 API
+    ///
+    /// In v3, stopping is done via PATCH /agents/:agent_id with
+    /// `accept_attestations: false` in the body (symmetric to reactivate).
+    #[cfg(feature = "api-v3")]
+    async fn stop_agent_v3(
+        &self,
+        agent_uuid: &str,
+    ) -> Result<Value, KeylimectlError> {
+        let url = format!(
+            "{}/v{}/agents/{}",
+            self.base.base_url, self.api_version, agent_uuid
+        );
+
+        let body = json_api_resource(
+            "agent",
+            Some(agent_uuid),
+            json!({"accept_attestations": false}),
+        );
+
+        let response = self
+            .base
+            .client
+            .get_json_request_from_struct(
+                Method::PATCH,
+                &url,
+                &body,
+                Some(JSON_API_CONTENT_TYPE.to_string()),
+            )
+            .map_err(KeylimectlError::Json)?
+            .send()
+            .await
+            .with_context(|| {
+                "Failed to send stop agent request to verifier (v3.0)"
+                    .to_string()
+            })?;
+
+        self.base
+            .handle_response(response)
+            .await
+            .map_err(KeylimectlError::from)
+    }
+
     /// List all agents on the verifier
     ///
     /// Retrieves a list of all agents currently being monitored by the verifier.

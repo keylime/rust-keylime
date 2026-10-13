@@ -362,6 +362,13 @@ enum AgentAction {
         uuid: String,
     },
 
+    /// Stop (pause) attestation for an agent without deleting it
+    Stop {
+        /// Agent identifier
+        #[arg(value_name = "AGENT_ID")]
+        uuid: String,
+    },
+
     /// List all agents
     List {
         /// Show detailed information

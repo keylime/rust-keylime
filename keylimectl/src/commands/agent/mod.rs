@@ -76,6 +76,7 @@ mod helpers;
 mod reactivate;
 mod remove;
 mod status;
+mod stop;
 pub mod types;
 mod update;
 
@@ -86,6 +87,7 @@ use add::add_agent;
 use reactivate::reactivate_agent;
 use remove::remove_agent;
 use status::get_agent_status;
+use stop::stop_agent;
 use types::AddAgentParams;
 use update::update_agent;
 
@@ -254,6 +256,9 @@ pub async fn execute(
             registrar_only,
         } => get_agent_status(uuid, *verifier, *registrar_only, output).await,
         AgentAction::Reactivate { uuid } => reactivate_agent(uuid, output)
+            .await
+            .map_err(KeylimectlError::from),
+        AgentAction::Stop { uuid } => stop_agent(uuid, output)
             .await
             .map_err(KeylimectlError::from),
         AgentAction::List {
