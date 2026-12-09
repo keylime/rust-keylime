@@ -93,8 +93,10 @@
       - how: shell
         script:
          - yum -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
-     # disable code coverage measurement everywhere except F43 and CS9
-   - when: distro != fedora-43
+     # disable code coverage measurement on non-Fedora distros
+     # note that no Fedora release is pinned here so that the rule keeps
+     # working when the CI moves to a newer Fedora
+   - when: distro != fedora
      environment+:
         KEYLIME_RUST_CODE_COVERAGE: 0
      discover+:

@@ -32,10 +32,11 @@ SLEEP_DELAY="${SLEEP_DELAY:-120}"
 # github user/project we are going to work with
 PROJECT="keylime/rust-keylime"
 
-# TF_JOB_DESC points to a Testing farm job that does code coverage measurement and
-# uploads coverage XML files to a web drive
-# currently we are doing that in a job running tests on Fedora-43
-TF_JOB_DESC="testing-farm:fedora-43-x86_64"
+# TF_JOB_PATTERN is a regular expression matching Testing Farm jobs that do code
+# coverage measurement and upload coverage XML files to a web drive
+# currently we are doing that in jobs running tests on Fedora, whatever is the
+# version currently used by the CI, so do not pin the Fedora release here
+TF_JOB_PATTERN="${TF_JOB_PATTERN:-testing-farm:fedora-[0-9]+-x86_64}"
 TF_ARTIFACTS_URL_PREFIX="https://artifacts.dev.testing-farm.io"
 TF_COVERAGE_DATA_DIR="/setup/generate_upstream_rust_keylime_code_coverage.*/data"
 
@@ -106,21 +107,15 @@ if [ -n "${GITHUB_SHA}" -a -z "${TF_ARTIFACTS_URL}" -a -z "${TT_LOG}" ]; then
 
     echo "Now we read check-runs details"
     # build GITHUB_API_RUNS_URL using the COMMIT
-    GITHUB_API_RUNS_URL="${GITHUB_API_COMMIT_URL}/${GITHUB_PR_SHA}/check-runs?check_name=${TF_JOB_DESC}"
+    GITHUB_API_RUNS_URL="${GITHUB_API_COMMIT_URL}/${GITHUB_PR_SHA}/check-runs?per_page=100"
     echo "GITHUB_API_RUNS_URL=${GITHUB_API_RUNS_URL}"
 
-    # Now we try to parse URL of Testing farm job from GITHUB_API_RUNS_URL page
-    TF_ARTIFACTS_URL=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
-                                     ".check_runs[0] | .output.summary | match(\"${TF_ARTIFACTS_URL_PREFIX}[^ ]*\") | .string" \
-                                     "Failed to parse Testing Farm job ${TF_JOB_DESC} URL from ${GITHUB_API_RUNS_URL}, trying again after ${SLEEP_DELAY} seconds..." )
-    echo "TF_ARTIFACTS_URL=${TF_ARTIFACTS_URL}"
-
-    # now we wait for the Testing farm job to finish
-    TF_STATUS=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
-                                    '.check_runs[0] | .status' \
-                                    "Testing Farm job ${TF_JOB_DESC} hasn't completed yet, trying again after ${SLEEP_DELAY} seconds..." \
-                                    "completed" )
-    echo "TF_STATUS=${TF_STATUS}"
+    # Now we wait for a Testing Farm job matching TF_JOB_PATTERN to complete and
+    # parse the artifacts URLs of all such jobs from the GITHUB_API_RUNS_URL page
+    TF_ARTIFACTS_URLS=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
+                                     "[.check_runs[]? | select(.name | test(\"${TF_JOB_PATTERN}\")) | select(.status == \"completed\") | .output.summary | select(. != null) | match(\"${TF_ARTIFACTS_URL_PREFIX}[^ ]*\") | .string] | join(\" \")" \
+                                     "Failed to parse Testing Farm job (${TF_JOB_PATTERN}) URL from ${GITHUB_API_RUNS_URL}, trying again after ${SLEEP_DELAY} seconds..." )
+    echo "TF_ARTIFACTS_URLS=${TF_ARTIFACTS_URLS}"
 
 fi
 
@@ -131,10 +126,22 @@ if [ -n "${TT_LOG}" ]; then
     TF_ARTIFACTS_URL=$( grep -E -o "${TF_ARTIFACTS_URL_PREFIX}[^ ]*" ${TT_LOG} )
 fi
 
-# now we have TF_ARTIFACTS_URL so we can proceed with the download
-echo "TF_ARTIFACTS_URL=${TF_ARTIFACTS_URL}"
+# now we have the artifacts URL(s) so we can proceed with the download
+# when multiple Testing Farm jobs were found (e.g. several Fedora releases),
+# try each of them until we find one providing coverage data
+if [ -z "${TF_ARTIFACTS_URLS}" ]; then
+    TF_ARTIFACTS_URLS="${TF_ARTIFACTS_URL}"
+fi
 
-COVERAGE_DIR=$( curl --retry 5 ${TF_ARTIFACTS_URL}/results.xml | grep -E -m 1 -o "${TF_ARTIFACTS_URL}.*${TF_COVERAGE_DATA_DIR}" )
+COVERAGE_DIR=''
+for TF_ARTIFACTS_URL in ${TF_ARTIFACTS_URLS}; do
+    echo "TF_ARTIFACTS_URL=${TF_ARTIFACTS_URL}"
+    COVERAGE_DIR=$( curl --retry 5 ${TF_ARTIFACTS_URL}/results.xml | grep -E -m 1 -o "${TF_ARTIFACTS_URL}.*${TF_COVERAGE_DATA_DIR}" )
+    if [ -n "${COVERAGE_DIR}" ]; then
+        break
+    fi
+    echo "No coverage data found in ${TF_ARTIFACTS_URL}, trying next job..."
+done
 echo "COVERAGE_DIR=${COVERAGE_DIR}"
 
 DOWNLOADED="False"
