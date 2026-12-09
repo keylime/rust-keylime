@@ -40,6 +40,14 @@ TF_JOB_PATTERN="${TF_JOB_PATTERN:-testing-farm:fedora-[0-9]+-x86_64}"
 TF_ARTIFACTS_URL_PREFIX="https://artifacts.dev.testing-farm.io"
 TF_COVERAGE_DATA_DIR="/setup/generate_upstream_rust_keylime_code_coverage.*/data"
 
+# jq code extracting artifacts URLs of all completed Testing Farm jobs
+# matching TF_JOB_PATTERN from a GitHub API check-runs response
+JQ_COMPLETED_URLS="[.check_runs[]? | select(.name | test(\"${TF_JOB_PATTERN}\")) | select(.status == \"completed\") | .output.summary | select(. != null) | match(\"${TF_ARTIFACTS_URL_PREFIX}[^ ]*\") | .string] | join(\" \")"
+
+# jq code counting the Testing Farm jobs matching TF_JOB_PATTERN that have
+# not completed yet, produces no output when check runs cannot be read
+JQ_PENDING_JOBS="if (.check_runs) then ([.check_runs[] | select(.name | test(\"${TF_JOB_PATTERN}\")) | select(.status != \"completed\")] | length) else empty end"
+
 GITHUB_API_PREFIX_URL="https://api.github.com/repos/${PROJECT}"
 
 ##################################
@@ -90,6 +98,22 @@ function do_GitHub_API_call() {
 }
 
 
+# try to find code coverage data in the given Testing Farm artifacts URLs,
+# sets COVERAGE_DIR to the coverage data directory of the first job that
+# provides it, leaves it empty when none of the jobs provides coverage data
+function find_coverage_dir() {
+    COVERAGE_DIR=''
+    for TF_ARTIFACTS_URL in $1; do
+        echo "TF_ARTIFACTS_URL=${TF_ARTIFACTS_URL}"
+        COVERAGE_DIR=$( curl --retry 5 ${TF_ARTIFACTS_URL}/results.xml | grep -E -m 1 -o "${TF_ARTIFACTS_URL}.*${TF_COVERAGE_DATA_DIR}" )
+        if [ -n "${COVERAGE_DIR}" ]; then
+            break
+        fi
+        echo "No coverage data found in ${TF_ARTIFACTS_URL}, trying next job..."
+    done
+}
+
+
 # if the GitHub Action has been triggered by a PR,
 # we need to find Testing farm test results through GitHub API
 if [ -n "${GITHUB_SHA}" -a -z "${TF_ARTIFACTS_URL}" -a -z "${TT_LOG}" ]; then
@@ -110,11 +134,12 @@ if [ -n "${GITHUB_SHA}" -a -z "${TF_ARTIFACTS_URL}" -a -z "${TT_LOG}" ]; then
     GITHUB_API_RUNS_URL="${GITHUB_API_COMMIT_URL}/${GITHUB_PR_SHA}/check-runs?per_page=100"
     echo "GITHUB_API_RUNS_URL=${GITHUB_API_RUNS_URL}"
 
-    # Now we wait for a Testing Farm job matching TF_JOB_PATTERN to complete and
-    # parse the artifacts URLs of all such jobs from the GITHUB_API_RUNS_URL page
+    # Now we wait for a first Testing Farm job matching TF_JOB_PATTERN to
+    # complete and parse the artifacts URLs of all such completed jobs,
+    # further polling continues in the download section below
     TF_ARTIFACTS_URLS=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
-                                     "[.check_runs[]? | select(.name | test(\"${TF_JOB_PATTERN}\")) | select(.status == \"completed\") | .output.summary | select(. != null) | match(\"${TF_ARTIFACTS_URL_PREFIX}[^ ]*\") | .string] | join(\" \")" \
-                                     "Failed to parse Testing Farm job (${TF_JOB_PATTERN}) URL from ${GITHUB_API_RUNS_URL}, trying again after ${SLEEP_DELAY} seconds..." )
+                                     "${JQ_COMPLETED_URLS}" \
+                                     "Waiting for a Testing Farm job (${TF_JOB_PATTERN}) to complete, trying again after ${SLEEP_DELAY} seconds..." )
     echo "TF_ARTIFACTS_URLS=${TF_ARTIFACTS_URLS}"
 
 fi
@@ -133,14 +158,40 @@ if [ -z "${TF_ARTIFACTS_URLS}" ]; then
     TF_ARTIFACTS_URLS="${TF_ARTIFACTS_URL}"
 fi
 
-COVERAGE_DIR=''
-for TF_ARTIFACTS_URL in ${TF_ARTIFACTS_URLS}; do
-    echo "TF_ARTIFACTS_URL=${TF_ARTIFACTS_URL}"
-    COVERAGE_DIR=$( curl --retry 5 ${TF_ARTIFACTS_URL}/results.xml | grep -E -m 1 -o "${TF_ARTIFACTS_URL}.*${TF_COVERAGE_DATA_DIR}" )
-    if [ -n "${COVERAGE_DIR}" ]; then
+find_coverage_dir "${TF_ARTIFACTS_URLS}"
+
+# when the Testing Farm jobs were discovered using GitHub API, keep polling
+# while any matching job is still in progress and no candidate has provided
+# coverage data yet, stop once all matching jobs completed without providing
+# coverage data
+while [ -z "${COVERAGE_DIR}" ] && [ -n "${GITHUB_API_RUNS_URL}" ]; do
+
+    # count the matching Testing Farm jobs that have not completed yet
+    PENDING_JOBS=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
+                                    "${JQ_PENDING_JOBS}" \
+                                    "Failed to read Testing Farm job (${TF_JOB_PATTERN}) states from ${GITHUB_API_RUNS_URL}, trying again after ${SLEEP_DELAY} seconds..." )
+
+    # refresh the candidate list, jobs completed in the meantime are
+    # included as this query runs after the pending jobs count above
+    TF_ARTIFACTS_URLS=$( do_GitHub_API_call "${GITHUB_API_RUNS_URL}" \
+                                     "${JQ_COMPLETED_URLS}" \
+                                     "Failed to parse Testing Farm job (${TF_JOB_PATTERN}) URL from ${GITHUB_API_RUNS_URL}, trying again after ${SLEEP_DELAY} seconds..." )
+    find_coverage_dir "${TF_ARTIFACTS_URLS}"
+
+    # stop polling when a candidate provides coverage data or when all
+    # matching jobs completed without providing coverage data
+    if [ -n "${COVERAGE_DIR}" ] || [ "${PENDING_JOBS}" -eq 0 ]; then
         break
     fi
-    echo "No coverage data found in ${TF_ARTIFACTS_URL}, trying next job..."
+
+    echo "Testing Farm jobs (${TF_JOB_PATTERN}) still in progress, trying again after ${SLEEP_DELAY} seconds..."
+    sleep ${SLEEP_DELAY}
+    DURATION=$(( ${DURATION}+${SLEEP_DELAY} ))
+    if [ ${DURATION} -ge ${MAX_DURATION} ]; then
+         echo "Error: Maximum job duration exceeded. Terminating" 1>&2
+         exit 9
+    fi
+
 done
 echo "COVERAGE_DIR=${COVERAGE_DIR}"
 
