@@ -2,9 +2,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /*****************
-* POST /sessions *
-*      Request.  *
-******************/
+ * POST /sessions *
+ *      Request.  *
+ ******************/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SupportedAuthMethod {
     #[serde(rename(
@@ -44,9 +44,9 @@ pub struct SessionRequest {
 }
 
 /*****************
-* POST /sessions *
-*      Response. *
-******************/
+ * POST /sessions *
+ *      Response. *
+ ******************/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SessionResponseChosenParams {
     pub challenge: String,
@@ -99,9 +99,9 @@ pub struct SessionResponse {
 }
 
 /**********************
-* PATCH /sessions/:id *
-*      Request.       *
-***********************/
+ * PATCH /sessions/:id *
+ *      Request.       *
+ ***********************/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ProofOfPossession {
     pub message: String,
@@ -162,9 +162,9 @@ impl SessionIdRequest {
 }
 
 /**********************
-* PATCH /sessions/:id *
-*      Response.      *
-***********************/
+ * PATCH /sessions/:id *
+ *      Response.      *
+ ***********************/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SessionIdResponseAuthData {
     pub message: String,
