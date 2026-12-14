@@ -467,7 +467,8 @@ mod tests {
     #[test]
     fn test_from_zip_error() {
         use zip::result::ZipError as ZipErrorSource;
-        let zip_err = ZipErrorSource::InvalidArchive("Invalid zip data");
+        let zip_err =
+            ZipErrorSource::InvalidArchive("Invalid zip data".into());
         let err: Error = zip_err.into();
         if let Error::Zip(e) = err {
             if let ZipErrorSource::InvalidArchive(msg) = e {
