@@ -78,6 +78,7 @@
        - /regression/cve-2023-38201
        - /regression/CVE-2023-3674
        - /regression/CVE-2025-13609
+       - /regression/issue-1225-agent-unwrapping-EK-cert
        - /regression/issue-1380-agent-removed-and-re-added
        - /regression/keylime-agent-option-override-through-envvar
        - /regression/cannot-use-mTLS-cert-on-verifier-api-endpoint
@@ -93,8 +94,8 @@
       - how: shell
         script:
          - yum -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
-     # disable code coverage measurement everywhere except F43 and CS9
-   - when: distro != fedora-43
+     # disable code coverage measurement everywhere except F44 and CS9
+   - when: distro != fedora-44
      environment+:
         KEYLIME_RUST_CODE_COVERAGE: 0
      discover+:
