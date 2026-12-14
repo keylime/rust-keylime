@@ -60,4 +60,4 @@ tokio = {version = "1", features = ["rt", "sync", "macros"]}
 tss-esapi = {version = "7.7.0", features = ["generate-bindings"]}
 url = "2.5.4"
 uuid = {version = "1.3", features = ["v4"]}
-zip = {version = "0.6", default-features = false, features= ["deflate"]}
+zip = {version = "9.8", default-features = false, features= ["deflate"]}
