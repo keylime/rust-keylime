@@ -438,23 +438,28 @@ impl ContextInfo {
     ) -> Result<PKey<Public>, ContextInfoError> {
         let tss_pub = self.get_ak_public_ref().clone();
 
-        if let TssPublic::Rsa {
-            unique, parameters, ..
-        } = tss_pub
-        {
-            let n = BigNum::from_slice(unique.value())?;
-            let exponent_val: u32 = parameters.exponent().into();
-            let e_val = if exponent_val == 0 {
-                65537
-            } else {
-                exponent_val
-            };
-            let e = BigNum::from_u32(e_val)?;
-            let rsa = Rsa::from_public_components(n, e)?;
-            let pkey = PKey::from_rsa(rsa)?;
-            Ok(pkey)
-        } else {
-            Err(ContextInfoError::UnsupportedAKType)
+        match tss_pub {
+            TssPublic::Rsa {
+                unique, parameters, ..
+            } => {
+                let n = BigNum::from_slice(unique.value())?;
+                let exponent_val: u32 = parameters.exponent().into();
+                let e_val = if exponent_val == 0 {
+                    65537
+                } else {
+                    exponent_val
+                };
+                let e = BigNum::from_u32(e_val)?;
+                let rsa = Rsa::from_public_components(n, e)?;
+                let pkey = PKey::from_rsa(rsa)?;
+                Ok(pkey)
+            }
+            TssPublic::Ecc { .. } => {
+                let pem = crate::crypto::tss_pubkey_to_pem(tss_pub)
+                    .map_err(|e| ContextInfoError::Keylime(e.to_string()))?;
+                Ok(PKey::public_key_from_pem(&pem)?)
+            }
+            _ => Err(ContextInfoError::UnsupportedAKType),
         }
     }
 
