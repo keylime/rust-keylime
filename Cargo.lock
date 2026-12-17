@@ -1837,13 +1837,14 @@ dependencies = [
 
 [[package]]
 name = "picky-asn1-der"
-version = "0.5.6"
+version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d413165e4bf7f808b9a27cbaba657657a2921f0965db833f488c4d4be96dcd2e"
+checksum = "b55ef3db66d1c7f6b0c544fb1a3dcf31d39e72e6c1c8c7e8fe212cf03f1b9254"
 dependencies = [
  "picky-asn1",
  "serde",
  "serde_bytes",
+ "zeroize",
 ]
 
 [[package]]
