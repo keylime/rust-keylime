@@ -1153,6 +1153,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_perform_attestation_ecc() {
+        for enc_alg in ["ecc", "ecc384"] {
+            let _mutex = testing::lock_tests().await;
+            let config = AlgorithmConfigurationString {
+                tpm_encryption_alg: enc_alg.to_string(),
+                tpm_hash_alg: "sha256".to_string(),
+                tpm_signing_alg: "ecdsa".to_string(),
+                agent_data_path: "".to_string(),
+            };
+            let mut context_info = ContextInfo::new_from_str(config)
+                .expect("Failed to create context from string");
+
+            let mut subjects = HashMap::new();
+            subjects
+                .insert("sha256".to_string(), vec![0, 1, 2, 3, 4, 5, 6, 7]);
+            let evidence_requests = vec![EvidenceRequest::TpmQuote {
+                challenge: "test_challenge".to_string(),
+                signature_scheme: "ecdsa".to_string(),
+                hash_algorithm: "sha256".to_string(),
+                selected_subjects: subjects,
+            }];
+
+            let evidence_results = context_info
+                .collect_evidences(&evidence_requests, None, None, None)
+                .await
+                .unwrap(); //#[allow_ci]
+            assert_eq!(evidence_results.len(), 1);
+            if let EvidenceData::TpmQuote {
+                message, signature, ..
+            } = &evidence_results[0]
+            {
+                assert!(!message.is_empty());
+                assert!(!signature.is_empty());
+            } else {
+                panic!("Expected TPM quote evidence"); //#[allow_ci]
+            }
+
+            context_info.flush_context().unwrap(); //#[allow_ci]
+        }
+    }
+
+    #[tokio::test]
     async fn test_perform_attestation_with_invalid_algs() {
         let _mutex = testing::lock_tests().await;
         let config = AlgorithmConfigurationString {
