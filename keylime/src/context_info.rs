@@ -899,6 +899,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_build_openssl_pkey_from_params_ecc() {
+        use openssl::pkey::Id;
+
+        for (enc_alg, expected_bits) in [("ecc", 256), ("ecc384", 384)] {
+            let _mutex = testing::lock_tests().await;
+            let config = AlgorithmConfigurationString {
+                tpm_encryption_alg: enc_alg.to_string(),
+                tpm_hash_alg: "sha256".to_string(),
+                tpm_signing_alg: "ecdsa".to_string(),
+                agent_data_path: "".to_string(),
+            };
+            let mut context_info = ContextInfo::new_from_str(config)
+                .expect("Failed to create context from string");
+            let pkey = context_info.build_openssl_pkey_from_params().unwrap(); //#[allow_ci]
+            assert_eq!(pkey.id(), Id::EC);
+            assert_eq!(pkey.bits(), expected_bits);
+            assert!(context_info.flush_context().is_ok());
+        }
+    }
+
+    #[tokio::test]
     async fn test_ak_persistence_and_reload() {
         let _mutex = testing::lock_tests().await;
         // The `tempdir` object provides a temporary directory. When it goes out
