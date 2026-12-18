@@ -2218,6 +2218,9 @@ fn pubkey_to_tpm_digest<T: HasPublic>(
             .map_err(|source| TpmError::OpenSSLRSAFromPKey { source })?
             .public_key_to_pem()
             .map_err(|source| TpmError::OpenSSLPublicKeyToPEM { source })?,
+        Id::EC => pubkey
+            .public_key_to_pem()
+            .map_err(|source| TpmError::OpenSSLPublicKeyToPEM { source })?,
         other_id => {
             return Err(TpmError::NotImplemented(format!(
                 "Converting to digest value for key type {other_id:?}"
@@ -2969,6 +2972,46 @@ pub mod tests {
 
         assert!(pubkey_to_tpm_digest(pkey.as_ref(), HashAlgorithm::Sha256)
             .is_ok());
+    }
+
+    #[test]
+    fn test_pubkey_to_digest_ecc() {
+        use openssl::ec::{EcGroup, EcKey};
+        use openssl::hash::{hash, MessageDigest};
+        use openssl::nid::Nid;
+        use openssl::pkey::PKey;
+
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap(); //#[allow_ci]
+        let ec = EcKey::generate(&group).unwrap(); //#[allow_ci]
+        let pkey = PKey::from_ec_key(ec).unwrap(); //#[allow_ci]
+
+        let digest =
+            pubkey_to_tpm_digest(pkey.as_ref(), HashAlgorithm::Sha256)
+                .unwrap(); //#[allow_ci]
+        let expected = hash(
+            MessageDigest::sha256(),
+            &pkey.public_key_to_pem().unwrap(), //#[allow_ci]
+        )
+        .unwrap(); //#[allow_ci]
+
+        let tpml: tss_esapi::tss2_esys::TPML_DIGEST_VALUES =
+            digest.try_into().unwrap(); //#[allow_ci]
+        assert_eq!(tpml.count, 1);
+        // SAFETY: the single digest was set with the SHA-256 algorithm
+        let sha256 = unsafe { tpml.digests[0].digest.sha256 };
+        assert_eq!(sha256.as_ref(), expected.as_ref());
+    }
+
+    #[test]
+    fn test_pubkey_to_digest_unsupported_key_type() {
+        use openssl::pkey::PKey;
+
+        let pkey = PKey::generate_ed25519().unwrap(); //#[allow_ci]
+
+        assert!(matches!(
+            pubkey_to_tpm_digest(pkey.as_ref(), HashAlgorithm::Sha256),
+            Err(TpmError::NotImplemented(_))
+        ));
     }
 
     #[test]
