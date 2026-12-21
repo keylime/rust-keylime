@@ -15,10 +15,14 @@ on:
 
 jobs:
   cargo_geiger:
-    name: Scan dependency tree for unsafe code
+    name: Scan dependency tree for unsafe code (optional)
     runs-on: ubuntu-latest
     container:
       image: quay.io/keylime/keylime-ci:latest
+    # Advisory only: this repository builds against crate versions shipped in
+    # Fedora rather than the latest crates.io releases, so unsafe-code
+    # findings must never block a pull request.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Set git safe.directory for the working directory
