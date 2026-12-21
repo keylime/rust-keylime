@@ -1,0 +1,54 @@
+name: Cargo geiger
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+  pull_request:
+    paths:
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+  workflow_dispatch:
+
+jobs:
+  cargo_geiger:
+    name: Scan dependency tree for unsafe code
+    runs-on: ubuntu-latest
+    container:
+      image: quay.io/keylime/keylime-ci:latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set git safe.directory for the working directory
+        run: git config --system --add safe.directory "$PWD"
+      - name: Install cargo-geiger
+        run: cargo install --locked cargo-geiger
+      - name: Scan workspace packages for unsafe code
+        run: |
+          set -uo pipefail
+          mkdir -p geiger-reports
+          mapfile -t manifests < <(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; d=json.load(sys.stdin); ws=set(d["workspace_members"]); print("\n".join(p["manifest_path"] for p in d["packages"] if p["id"] in ws))')
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "No workspace packages found" >&2
+            exit 1
+          fi
+          for manifest in "${manifests[@]}"; do
+            package="$(basename "$(dirname "$manifest")")"
+            report="geiger-reports/$package.log"
+            echo "::group::cargo geiger: $package"
+            # cargo-geiger exits non-zero when dependencies use unsafe code or when it emits warnings, so treat its output as a report rather than a gate and keep the full log as an artifact.
+            cargo geiger --manifest-path "$manifest" > "$report" 2>&1 || true
+            tail -n 3 "$report"
+            echo "::endgroup::"
+          done
+          if ! find geiger-reports -name '*.log' -size +0c | grep -q .; then
+            echo "cargo-geiger produced no reports" >&2
+            exit 1
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cargo-geiger-report
+          path: geiger-reports/
