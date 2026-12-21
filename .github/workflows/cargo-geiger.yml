@@ -30,6 +30,7 @@ jobs:
       - name: Install cargo-geiger
         run: cargo install --locked cargo-geiger
       - name: Scan workspace packages for unsafe code
+        shell: bash
         run: |
           set -uo pipefail
           mkdir -p geiger-reports
