@@ -39,17 +39,26 @@ jobs:
             echo "No workspace packages found" >&2
             exit 1
           fi
+          failed_packages=()
           for manifest in "${manifests[@]}"; do
             package="$(basename "$(dirname "$manifest")")"
             report="geiger-reports/$package.log"
             echo "::group::cargo geiger: $package"
-            # cargo-geiger exits non-zero when dependencies use unsafe code or when it emits warnings, so treat its output as a report rather than a gate and keep the full log as an artifact.
-            cargo geiger --manifest-path "$manifest" > "$report" 2>&1 || true
+            # cargo-geiger exits non-zero both for warnings and for real
+            # failures, so completion is detected from the report instead:
+            # a completed scan ends with a totals line of five used/total
+            # counters, written by table_footer in src/format/table.rs of
+            # cargo-geiger 0.14.0 after the dependency tree is scanned.
+            cargo geiger --color never --manifest-path "$manifest" > "$report" 2>&1 || true
             tail -n 3 "$report"
             echo "::endgroup::"
+            if ! grep -Eq '^[0-9]+/[0-9]+[[:space:]]+[0-9]+/[0-9]+[[:space:]]+[0-9]+/[0-9]+[[:space:]]+[0-9]+/[0-9]+[[:space:]]+[0-9]+/[0-9]+[[:space:]]*$' "$report"; then
+              echo "::error::cargo-geiger scan of '$package' did not complete (no totals line in $report)"
+              failed_packages+=("$package")
+            fi
           done
-          if ! find geiger-reports -name '*.log' -size +0c | grep -q .; then
-            echo "cargo-geiger produced no reports" >&2
+          if [ "${#failed_packages[@]}" -gt 0 ]; then
+            echo "cargo-geiger scan did not complete for: ${failed_packages[*]}" >&2
             exit 1
           fi
       - if: always()
