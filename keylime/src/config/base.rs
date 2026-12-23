@@ -645,7 +645,7 @@ pub(crate) fn config_translate_keywords(
         let _revocation_actions_dir =
             &actions_dir.canonicalize().map_err(|e| {
                 KeylimeConfigError::MissingActionsDir {
-                    path: keylime_dir.display().to_string(),
+                    path: actions_dir.display().to_string(),
                     source: e,
                 }
             })?;
@@ -953,8 +953,13 @@ mod tests {
             ..Default::default()
         };
         let result = config_translate_keywords(&test_config);
-        // Expect error due to the inexistent directory
-        assert!(result.is_err());
+        // Expect error due to the inexistent directory, reporting the
+        // revocation actions directory itself (not keylime_dir)
+        assert!(matches!(
+            &result,
+            Err(KeylimeConfigError::MissingActionsDir { path, .. })
+                if path == "/invalid"
+        ));
         let test_config = AgentConfig {
             keylime_dir: tempdir.path().display().to_string(),
             enable_revocation_notifications: false,

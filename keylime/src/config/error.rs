@@ -50,7 +50,7 @@ pub enum KeylimeConfigError {
     #[error("List parsing error")]
     ListParsing(#[from] ListParsingError),
 
-    // Missing directory set in keylime_dir configuration option
+    // Missing directory set in revocation_actions_dir configuration option
     #[error(
         "Missing directory {path} set in 'revocation_actions_dir' configuration option"
     )]
